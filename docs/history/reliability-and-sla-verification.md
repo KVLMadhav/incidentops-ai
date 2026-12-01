@@ -1,6 +1,6 @@
-# Day 3–4 publishing verification
+# Historical reliability and SLA verification
 
-Prepared on 2026-11-26 (Asia/Calcutta) at `D:\ChatGPT\GitHub\incidentops-ai`. The existing Days 1–2 Git history and origin are preserved. Changes remain uncommitted; no push was attempted.
+Prepared on 2026-11-26 (Asia/Calcutta) at `D:\ChatGPT\GitHub\incidentops-ai`. The existing identity and incident Git history and origin were preserved. This archived report describes the uncommitted checkout at that time; see the current publishing report for subsequent organization and verification.
 
 ## Executed checks
 
@@ -40,6 +40,6 @@ Verification logs are outside the repository in `D:\Codex-temp\incidentops-days3
 
 ## Scope
 
-The publisher/consumer/cache/SLA/delivery implementation and relevant tests were adapted from the evolving learning project. Dashboard analytics/search, WebSocket classes, Python/AI code and their migrations/dependencies were excluded. Backend monitoring and the SLA Grafana dashboard remain because they support the Day 4 operations features. Java and PowerShell filenames use feature names, consistent with the existing publishing edition.
+The publisher/consumer/cache/SLA/delivery implementation and relevant tests were adapted from the evolving learning project. Dashboard analytics/search, WebSocket classes, Python/AI code and their migrations/dependencies were excluded. Backend monitoring and the SLA Grafana dashboard remain because they support operational visibility. Java and PowerShell filenames use feature names, consistent with the existing publishing edition.
 
 The Compose project name and PostgreSQL volume are retained to allow an additive V4 upgrade. The source migration numbering is retained (V5, V6, V9, V10); omitted V7/V8 are later features, not missing prerequisites in this edition. Historical V1–V4 SQL is unchanged. PostgreSQL upgrade behavior still requires the real-database checks above.

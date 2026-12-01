@@ -20,7 +20,7 @@ public class CommandReceipts {
     public CommandReceipts(JdbcTemplate jdbc,ObjectMapper json,Clock clock){this.jdbc=jdbc;this.json=json;this.clock=clock;}
 
     public <T> T replay(String incident,String command,String actor,String action,Object request,Class<T> type) {
-        if(command==null) return null; // Compatibility with Day 2 clients; these calls are not retry-deduplicated.
+        if(command==null) return null; // Legacy clients may omit command IDs; these calls are not retry-deduplicated.
         validate(command);
         var rows=jdbc.queryForList("SELECT * FROM incident_command_receipts WHERE incident_id=? AND command_id=?",incident,command);
         if(rows.isEmpty())return null;

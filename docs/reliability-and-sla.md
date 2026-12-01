@@ -1,8 +1,8 @@
-# Day 3 and Day 4 code guide
+# Reliable delivery, caching and SLA code guide
 
 This edition is assembled from the completed implementation in `D:\ChatGPT\Incident OPS\incidentops-ai-final`, extending the existing publishing repository. It is a current scoped edition, not a reconstruction of historical Git commits. The original learning project is unchanged.
 
-## Day 3 — reliable delivery and caching
+## Reliable delivery and caching
 
 | Feature | Files under `backend/src/main/java/com/incidentops` |
 |---|---|
@@ -21,7 +21,7 @@ Redis holds temporary copies of incident detail and team summary. Membership che
 
 Migrations: V6 and V9. Shared command receipts and SLA foundations are in V5. Test coverage: `IncidentLifecycleIntegrationTest`, `InfrastructureIT`, and `KafkaDeliveryIT`.
 
-## Day 4 — SLA and notification operations
+## SLA and notification operations
 
 | Feature | Files under `backend/src/main/java/com/incidentops` |
 |---|---|

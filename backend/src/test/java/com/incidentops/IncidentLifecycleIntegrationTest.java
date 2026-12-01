@@ -438,10 +438,13 @@ class IncidentLifecycleIntegrationTest {
  }
  @Test void concurrentOutboxWorkersCannotShareALiveClaimAndUncommittedWorkCannotPublish() throws Exception {
   createIncident(List.of());String id=outbox.findAll().getFirst().getId();
+  // Fix dispatch time after availability so this test isolates claim competition from clock timing.
+  Instant dispatchAt=jdbc.queryForObject("SELECT available_at FROM outbox_events WHERE id=?",java.sql.Timestamp.class,id).toInstant().plusSeconds(1);
+  var dispatchClock=java.time.Clock.fixed(dispatchAt,java.time.ZoneOffset.UTC);
   var kafka=Mockito.mock(org.springframework.kafka.core.KafkaTemplate.class);var sent=new CountDownLatch(1);
   var ack=new CompletableFuture<org.springframework.kafka.support.SendResult<String,String>>();
   Mockito.when(kafka.send(any(String.class),any(String.class),any(String.class))).thenAnswer(call->{sent.countDown();return ack;});
-  var publisher=new com.incidentops.events.OutboxPublisher(jdbc,new org.springframework.transaction.support.TransactionTemplate(transactionManager),kafka,json,java.time.Clock.systemUTC(),"test.events",false,new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+  var publisher=new com.incidentops.events.OutboxPublisher(jdbc,new org.springframework.transaction.support.TransactionTemplate(transactionManager),kafka,json,dispatchClock,"test.events",false,new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
   var pool=Executors.newSingleThreadExecutor();
   try {
    var first=pool.submit(()->publisher.publishOne(id));
