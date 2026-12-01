@@ -44,13 +44,13 @@ $admin = Send-Json '/auth/login' @{email=(Get-LocalSetting 'BOOTSTRAP_ADMIN_EMAI
 $suffix = [Guid]::NewGuid().ToString('N')
 # Random disposable credentials remain in process memory and are never printed.
 $password = [Guid]::NewGuid().ToString('N') + '!Aa1'
-$email = "day1-$suffix@example.test"
-$viewer = Send-Json '/auth/register' @{email=$email; displayName='Day 1 Viewer'; password=$password}
+$email = "catalog-viewer-$suffix@example.test"
+$viewer = Send-Json '/auth/register' @{email=$email; displayName='Catalog Viewer'; password=$password}
 $login = Send-Json '/auth/login' @{email=$email; password=$password}
-$teamA = Send-Json '/teams' @{name="Day 1 Payments $suffix"} $admin.accessToken
-$teamB = Send-Json '/teams' @{name="Day 1 Logistics $suffix"} $admin.accessToken
+$teamA = Send-Json '/teams' @{name="Payments $suffix"} $admin.accessToken
+$teamB = Send-Json '/teams' @{name="Logistics $suffix"} $admin.accessToken
 Send-Json "/teams/$($teamA.id)/members" @{userId=$viewer.id; role='VIEWER'} $admin.accessToken | Out-Null
-$serviceA = Send-Json "/teams/$($teamA.id)/services" @{name='Checkout API'; description='Day 1 service'; ownerUserId=$viewer.id; externalIdentifier='checkout'} $admin.accessToken
+$serviceA = Send-Json "/teams/$($teamA.id)/services" @{name='Checkout API'; description='Catalog smoke service'; ownerUserId=$viewer.id; externalIdentifier='checkout'} $admin.accessToken
 $serviceB = Send-Json "/teams/$($teamB.id)/services" @{name='Checkout API'; externalIdentifier='checkout'} $admin.accessToken
 $read = Read-Json "/services/$($serviceA.id)" $login.accessToken
 if ($read.teamId -ne $teamA.id) { throw 'Permitted read returned the wrong team' }
@@ -67,7 +67,7 @@ foreach ($guessed in @($serviceB.id, [Guid]::NewGuid().ToString())) {
 Assert-Denied 404 'TEAM_NOT_FOUND' { Read-Json "/teams/$($teamB.id)/services" $login.accessToken }
 Assert-Denied 400 'INVALID_REQUEST' { Send-Json "/teams/$($teamA.id)/services" @{name=' a '} $admin.accessToken }
 Assert-Denied 409 'CONFLICT' { Send-Json "/teams/$($teamA.id)/services" @{name='checkout api'} $admin.accessToken }
-$updated = Send-Json "/services/$($serviceA.id)" @{name='Checkout Gateway'; description='Updated via Day 1 smoke'} $admin.accessToken 'PUT'
+$updated = Send-Json "/services/$($serviceA.id)" @{name='Checkout Gateway'; description='Updated via catalog smoke verification'} $admin.accessToken 'PUT'
 if ($updated.name -ne 'Checkout Gateway') { throw 'Administrator update failed' }
 $inactive = Send-Json "/services/$($serviceA.id)/deactivate" @{} $admin.accessToken
 if ($inactive.active) { throw 'Administrator deactivation failed' }
@@ -82,4 +82,4 @@ Assert-Denied 401 'INVALID_REFRESH' { Send-Json '/auth/refresh' @{refreshToken=$
 Assert-Denied 401 'UNAUTHORIZED' { Read-Json '/users/me' $fresh.accessToken }
 Send-Json '/auth/logout' @{refreshToken=$admin.refreshToken} | Out-Null
 Write-Output 'PASS: health, login, catalog CRUD, team-local uniqueness, viewer denial, guessed-ID isolation, validation, refresh rotation/reuse and logout.'
-Write-Output 'Demo records remain in the Day 1 database; the script prints no passwords or tokens.'
+Write-Output 'Demo records remain in the local database; the script prints no passwords or tokens.'
