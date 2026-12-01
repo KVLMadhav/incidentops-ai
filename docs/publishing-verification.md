@@ -1,64 +1,86 @@
-# Day 1–2 publishing verification
+# Publishing verification
 
-Prepared on 2026-11-23 (Asia/Calcutta) at `D:\ChatGPT\GitHub\incidentops-ai`.
+Prepared 1 December 2026 (Asia/Calcutta) for `https://github.com/KVLMadhav/incidentops-ai`.
 
-## Provenance and scope
+## Change scope
 
-The source workspace is `D:\ChatGPT\Incident OPS`. It had no commits and its evolving application already included later milestones. This publishing edition preserves the current Day 1 identity/catalog security fixes and separates the V4 incident models/lifecycle from the existing delivery source. Later infrastructure, UI, migrations, dependencies and tests are excluded. The original workspace is unchanged.
+The complete repository was cloned into a separate publishing checkout. Its three published commits are retained. Four new commits organize the existing implementation by the supplied milestone numbers:
 
-This is a newly verified Day 1–2 edition, not an exact historical source snapshot. No migration in an existing database was rewritten; this edition is for its own fresh PostgreSQL volume and runs the unchanged V1–V4 migration files.
+1. Foundation security and service catalog: feature guide and neutral smoke-test records.
+2. Alerts and incident lifecycle: feature guide, fixtures and PostgreSQL test comment.
+3. Reliable event delivery and caching: code-guide headings, compatibility comment and archived verification.
+4. SLA and notification operations: feature guide, fixtures, editable comments and current publishing documentation.
 
-## Checks
+These commits organize existing functionality; they do not claim four new implementations or reconstruct historical source states. The original local foundation-only project is preserved separately.
 
-| Check | Result | Evidence |
+Obsolete publishing instructions were removed from the README. Earlier verification records were moved to `docs/history`, retaining their observed results as historical evidence rather than current claims.
+
+## Naming and compatibility checks
+
+- Filenames and classes describe features rather than numbered implementation sessions.
+- Editable source comments and disposable demo/test labels use feature names.
+- Applied Flyway SQL files remain byte-for-byte unchanged, including historical comments, to preserve database checksums.
+- The Compose project name and Grafana dashboard UID remain unchanged because they identify existing volumes and dashboards.
+- Private environment files, build products, logs and dependencies are excluded from publishing.
+
+## Executed checks
+
+| Check | Result | Observed evidence |
 |---|---|---|
-| Day 1–2 source scope | PASS | Only identity/catalog and V4 incident runtime code; V1–V4 migrations; no later infrastructure |
-| Backend Java 21 package and tests | PASS | `./mvnw.cmd -B package`: 41 tests, 0 failures/errors/skips; BUILD SUCCESS; 1:17 minutes |
-| Frontend auth client tests | PASS | `npm test`: 7 passed, 0 failed |
-| Frontend production build | PASS | `npm run build`: Vite built the production client, including the service catalog and incident screens |
-| PostgreSQL integration tests | NOT TESTED | Docker Linux engine pipe unavailable on this host; CI includes four PostgreSQL suites |
-| Live Docker Compose/demo scripts | NOT TESTED | Requires Docker engine; syntax checks and unit/API verification recorded separately |
-| Secret and generated-file staging audit | PASS | Index audited: 103 source files, four migrations; no day-numbered filenames, generated outputs, private keys, token-shaped strings, or configured local secrets |
-| GitHub push | FAIL | Noninteractive git push could not obtain GitHub credentials; connected GitHub app also returned repository-not-found for the configured origin |
+| Java 21 backend package | PASS | 75 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; 55.644 seconds |
+| Frontend API-client tests | PASS | 7 tests, 0 failures, 0 skipped |
+| Frontend production bundle | PASS | Vite built 26 modules; JavaScript 245.51 kB before gzip |
+| PowerShell syntax | PASS | All 6 scripts parsed without errors |
+| Feature-based filenames and editable comments | PASS | No numbered-session filenames or editable source comments naming the first two sessions |
+| Applied migration compatibility | PASS | No SQL migration changes relative to original commit `04f77e8` |
+| Dashboard compatibility | PASS | Valid JSON; existing dashboard UID retained; descriptive `sla` tag |
+| Publishing file audit | PASS | No tracked environment secrets, private-key files, dependencies or generated build directories |
+| Private-key / GitHub-token pattern scan | PASS | No matching private keys or GitHub access-token literals found |
+| PostgreSQL/Kafka/Redis Testcontainers and live Compose | NOT TESTED | Docker is not available on PATH in this checkout environment |
+| Browser interaction and live smoke scripts | NOT TESTED | No live Compose stack started; client tests/build and script parsing were executed |
 
-Backend breakdown: AdminBootstrapTest 3; AuthIntegrationTest 15; CatalogSecurityIntegrationTest 11; RefreshIntegrationTest 8; IncidentLifecycleIntegrationTest 4. Day 2 checks cover the complete lifecycle/reopening, invalid transitions, stale versions, assignments/notes/timeline/audit, role/team restrictions, forced transactional rollback, and concurrent incident-number allocation.
+The ordinary backend suites use H2 in PostgreSQL compatibility mode. Their results do not establish real PostgreSQL locking or actual Redis outage recovery. Those infrastructure checks remain in the existing GitHub Actions workflow and verification helpers.
 
-GitHub Actions is scoped to this publishing edition: the same ordinary suites plus 38 PostgreSQL tests (15 auth, 11 catalog, 8 refresh, 4 lifecycle), and frontend tests/build. PostgreSQL/CI results remain NOT TESTED until actually run; the older full application's PostgreSQL results are not reused as proof for this edition.
+### Baseline failure and repair
 
-## Exact commands
+The initial backend package ran 75 tests and failed one outbox concurrency test: `Worker should have reached Kafka send`. That attempt is recorded as FAIL, not reused as successful evidence. The test originally compared a newly stored availability timestamp with an independent wall clock before testing competing claims.
 
-From `D:\ChatGPT\GitHub\incidentops-ai\backend`:
+The repaired test fixes dispatch time to one second after the stored availability timestamp. It retains the assertions for a single Kafka send, rejection of a competing live claim, broker acknowledgement, event fields and rejection of publication inside a business transaction. No application retry, lease or authorization behavior was relaxed. The complete package was then rerun successfully.
+
+### Exact commands
+
+Using JDK 21, from `backend`:
 
 ```powershell
-$env:JAVA_HOME='D:\ChatGPT\Incident OPS\.tools\jdk21\jdk-21.0.12.1+1'
-./mvnw.cmd -B package
+./mvnw.cmd -B -ntp package
 ```
 
-From `D:\ChatGPT\GitHub\incidentops-ai\frontend`:
+The baseline attempt and repaired run used this same command. Final observed output:
+
+```text
+Tests run: 75, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+Total time: 55.644 s
+Finished at: 2026-12-01T23:55:48+05:30
+```
+
+From `frontend`, using Node 22.15.0:
 
 ```powershell
-npm install --package-lock-only --ignore-scripts --offline --no-audit --no-fund
 npm ci --no-audit --no-fund
 npm test
 npm run build
 ```
 
-Verification logs are task-owned under `D:\Codex-temp`, outside the repository. No `.env`, credentials, database contents, logs, `target`, `node_modules`, or `dist` files belong in the publishing commit.
+Repository checks included `git diff --check`, `git diff --exit-code 04f77e8 -- backend/src/main/resources/db/migration`, feature-name/comment scans, parsing the dashboard JSON and every PowerShell script, and auditing tracked files and high-confidence credential patterns. Verification logs are outside the repository under the current user's temporary directory; generated outputs remain ignored.
 
-## Script names
+## Publishing sequence
 
-Smoke commands use feature-based filenames: `scripts/smoke-auth-catalog.ps1` and `scripts/smoke-incidents.ps1`. No publishing source filename contains a day number.
+The four organization commits use these messages:
 
-The renamed smoke scripts were parsed successfully, all README references were updated, and `git diff --cached --check` passed. Staging audit command: `node D:\Codex-temp\audit-incidentops-publishing.cjs`. Its result is stored outside the repository at `D:\Codex-temp\incidentops-publishing-audit.json`.
+1. `1: Clarify foundation security and service catalog verification`
+2. `2: Organize alert and incident lifecycle verification`
+3. `3: Organize reliable event delivery and cache verification`
+4. `4: Organize SLA notifications and finalize publishing documentation`
 
-## Publishing status
-
-The code and renamed scripts are committed locally on `main`. The configured origin is `https://github.com/KVLMadhav/incidentops-ai.git`.
-
-Executed from the publishing root:
-
-```powershell
-git -c credential.interactive=never -c http.lowSpeedLimit=1 -c http.lowSpeedTime=20 push -u origin main
-```
-
-Observed: exit 1, `Cannot prompt because user interactivity has been disabled` and `unable to get password from user`. Interactive credential prompts were disabled for the automated attempt; no password was requested, stored, or printed. The GitHub connector and the earlier `git ls-remote origin` could not access the configured repository. A valid accessible repository and local GitHub sign-in are required before publishing can finish. No remote commit is claimed.
+The target is `origin/main` at the repository linked above. Publishing uses a normal fast-forward push, retaining the earlier history. Compare `git rev-parse HEAD` with `git ls-remote origin refs/heads/main` to verify the published revision. The push outcome is reported after the remote write, rather than claimed in advance in this commit.

@@ -73,13 +73,13 @@ class SlaOperationsIntegrationTest {
         responder=users.save(new User("d4-responder@example.test","Responder","unused",Role.RESPONDER));
         teamManager=users.save(new User("d4-manager@example.test","Manager","unused",Role.INCIDENT_MANAGER));
         outsider=users.save(new User("d4-outsider@example.test","Outsider","unused",Role.ADMIN));
-        team=teams.save(new Team("Day4 controlled team"));
+        team=teams.save(new Team("SLA controlled team"));
         members.saveAll(List.of(new TeamMember(team.getId(),admin.getId(),Role.ADMIN),new TeamMember(team.getId(),viewer.getId(),Role.VIEWER),
             new TeamMember(team.getId(),responder.getId(),Role.RESPONDER),new TeamMember(team.getId(),teamManager.getId(),Role.INCIDENT_MANAGER)));
-        service=services.save(new MonitoredService(team.getId(),"Day4 checkout",null,null,"day4-checkout"));
+        service=services.save(new MonitoredService(team.getId(),"SLA checkout",null,null,"sla-checkout"));
     }
     IncidentDtos.IncidentResponse create(Severity severity){
-        return incidents.create(admin.getId(),team.getId(),new IncidentDtos.CreateIncidentRequest(service.getId(),"Controlled Day4 incident",null,severity,List.of()));
+        return incidents.create(admin.getId(),team.getId(),new IncidentDtos.CreateIncidentRequest(service.getId(),"Controlled SLA incident",null,severity,List.of()));
     }
     void transition(String id,IncidentStatus status){
         incidents.transition(admin.getId(),team.getId(),id,new IncidentDtos.TransitionRequest(repository.findById(id).orElseThrow().getVersion(),status,"Controlled proof"));
@@ -138,7 +138,7 @@ class SlaOperationsIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT notification_target FROM outbox_events WHERE id=?",String.class,event)).isEqualTo("TEAM_RESPONDERS_AND_MANAGERS");
     }
     @Test void oneFailureRetriesThenDeliveryHistoryAndEvidenceAgree() throws Exception {
-        MDC.put("correlationId","day4-controlled-proof");
+        MDC.put("correlationId","sla-controlled-proof");
         var incident=create(Severity.SEV1);MDC.clear();clock.advance(301);assertThat(sla.scan()).isEqualTo(1);consume(breachEvent());
         doThrow(new IllegalStateException("secret error text must not be retained")).doNothing().when(adapter).deliver(anyString(),anyString(),anyString());
         assertThat(worker.runBatch()).isZero();assertThat(worker.runBatch()).isZero();
@@ -148,12 +148,12 @@ class SlaOperationsIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT error FROM notification_delivery_attempts WHERE attempt=1",String.class)).isEqualTo("IllegalStateException");
         samples.sample();operations.sample();String scrape=metrics.scrape();
         assertThat(scrape).contains("incidentops_sla_breaches{target=\"ACKNOWLEDGE\"} 1.0","incidentops_notifications_deliveries{status=\"DELIVERED\"} 1.0");
-        assertThat(scrape).doesNotContain("day4-controlled-proof",incident.id(),admin.getId());
-        assertThat(incidents.timeline(viewer.getId(),team.getId(),incident.id())).anySatisfy(t->assertThat(t.detail()).contains("day4-controlled-proof"));
+        assertThat(scrape).doesNotContain("sla-controlled-proof",incident.id(),admin.getId());
+        assertThat(incidents.timeline(viewer.getId(),team.getId(),incident.id())).anySatisfy(t->assertThat(t.detail()).contains("sla-controlled-proof"));
         assertThat(incidents.audit(viewer.getId(),team.getId(),incident.id())).extracting(AuditLog::getAction).contains("SLA_BREACHED","NOTIFICATION_QUEUED","NOTIFICATION_RETRY","NOTIFICATION_DELIVERED");
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
         mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
-        System.out.println("DAY4_EVIDENCE correlation=day4-controlled-proof incident="+incident.id()+" breachEvent="+breachEvent()+" delivery="+delivery()+" attempts=FAILED,DELIVERED readiness=UP");
+        System.out.println("SLA_EVIDENCE correlation=sla-controlled-proof incident="+incident.id()+" breachEvent="+breachEvent()+" delivery="+delivery()+" attempts=FAILED,DELIVERED readiness=UP");
     }
     @Test void permanentFailureStopsAtThreeAttemptsAndIsVisibleToViewer() throws Exception {
         create(Severity.SEV1);clock.advance(301);sla.scan();consume(breachEvent());

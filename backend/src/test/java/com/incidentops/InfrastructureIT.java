@@ -78,8 +78,8 @@ class InfrastructureIT {
         org.mockito.Mockito.doReturn(start).when(controlledTime).instant();
         Fixture f=fixture();
         com.incidentops.incident.IncidentDtos.IncidentResponse incident;
-        try(var context=org.slf4j.MDC.putCloseable("correlationId","day4-real-kafka-proof")){
-            incident=incidents.create(f.admin.getId(),f.team.getId(),new IncidentDtos.CreateIncidentRequest(f.service.getId(),"Day4 real broker breach",null,Severity.SEV1,List.of()));
+        try(var context=org.slf4j.MDC.putCloseable("correlationId","sla-real-kafka-proof")){
+            incident=incidents.create(f.admin.getId(),f.team.getId(),new IncidentDtos.CreateIncidentRequest(f.service.getId(),"SLA real broker breach",null,Severity.SEV1,List.of()));
         }
         org.mockito.Mockito.doReturn(start.plusSeconds(301)).when(controlledTime).instant();
         assertThat(sla.scan()).isGreaterThanOrEqualTo(1);assertThat(sla.scan()).isZero();
@@ -94,10 +94,10 @@ class InfrastructureIT {
         assertThat(deliveryWorker.deliver(delivery)).isTrue();assertThat(deliveryWorker.deliver(delivery)).isFalse();
         assertThat(jdbc.queryForList("SELECT status FROM notification_delivery_attempts WHERE delivery_id=? ORDER BY attempt",String.class,delivery)).containsExactly("FAILED","DELIVERED");
         assertThat(incidents.timeline(f.admin.getId(),f.team.getId(),incident.id())).extracting(IncidentDtos.TimelineEntry::type).contains("SLA_BREACHED","NOTIFICATION_RETRY","NOTIFICATION_DELIVERED");
-        assertThat(incidents.audit(f.admin.getId(),f.team.getId(),incident.id())).extracting(AuditLog::getCorrelationId).contains("day4-real-kafka-proof");
+        assertThat(incidents.audit(f.admin.getId(),f.team.getId(),incident.id())).extracting(AuditLog::getCorrelationId).contains("sla-real-kafka-proof");
         slaMetrics.sample();assertThat(metrics.get("incidentops.sla.breaches").tag("target","ACKNOWLEDGE").gauge().value()).isGreaterThanOrEqualTo(1);
         assertThat(health.health().getStatus().getCode()).isEqualTo("UP");
-        System.out.println("DAY4_REAL_KAFKA correlation=day4-real-kafka-proof incident="+incident.id()+" event="+event+" notification="+notification+" delivery="+delivery+" attempts=FAILED,DELIVERED health=UP");
+        System.out.println("SLA_REAL_KAFKA correlation=sla-real-kafka-proof incident="+incident.id()+" event="+event+" notification="+notification+" delivery="+delivery+" attempts=FAILED,DELIVERED health=UP");
     }
 
     Fixture fixture() {

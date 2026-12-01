@@ -22,7 +22,7 @@ public class SLAPolicyService {
     private void lock(String team){
         jdbc.queryForList("SELECT lock_slot FROM sla_policy_locks WHERE lock_slot=? FOR UPDATE",Math.floorMod(team.hashCode(),256));
     }
-    // Lazy defaults also support pre-Day-4 teams and fixtures; serialized across instances.
+    // Lazy defaults support teams without persisted policies; creation is serialized across instances.
     @Transactional
     public List<SLAPolicy> current(String team){
         lock(team);
