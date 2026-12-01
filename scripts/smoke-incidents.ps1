@@ -32,7 +32,7 @@ $temporaryPassword = [Guid]::NewGuid().ToString('N') + '!Aa1'
 $responder = Send-Json '/users' @{email="responder-$suffix@example.test"; displayName='Demo Responder'; password=$temporaryPassword; role='RESPONDER'} $session.accessToken
 $viewer = Send-Json '/auth/register' @{email="viewer-$suffix@example.test"; displayName='Demo Viewer'; password=$temporaryPassword}
 $viewerSession = Send-Json '/auth/login' @{email=$viewer.email; password=$temporaryPassword}
-$team = Send-Json '/teams' @{name="Day 2 Demo $suffix"} $session.accessToken
+$team = Send-Json '/teams' @{name="Incident Demo $suffix"} $session.accessToken
 Send-Json "/teams/$($team.id)/members" @{userId=$responder.id; role='RESPONDER'} $session.accessToken | Out-Null
 Send-Json "/teams/$($team.id)/members" @{userId=$viewer.id; role='VIEWER'} $session.accessToken | Out-Null
 $service = Send-Json "/teams/$($team.id)/services" @{name='Checkout API'; ownerUserId=$responder.id} $session.accessToken

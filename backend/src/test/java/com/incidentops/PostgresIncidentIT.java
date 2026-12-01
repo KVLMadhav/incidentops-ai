@@ -2,7 +2,7 @@ package com.incidentops;
 import org.springframework.test.context.*;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
-/** Replays the Day 2 API, rollback, sequence-concurrency, and security proofs on PostgreSQL 17. */
+/** Replays incident API, rollback, sequence-concurrency, and security proofs on PostgreSQL 17. */
 @Testcontainers
 @ActiveProfiles(value="postgres-it",inheritProfiles=false)
 class PostgresIncidentIT extends IncidentLifecycleIntegrationTest {

@@ -49,16 +49,16 @@ class IncidentLifecycleIntegrationTest {
   outbox.deleteAll();audits.deleteAll();history.deleteAll();notes.deleteAll();assignments.deleteAll();links.deleteAll();
   incidents.deleteAll();alerts.deleteAll();services.deleteAll();members.deleteAll();teams.deleteAll();sessions.deleteAll();users.deleteAll();
   String hash=passwords.encode("Test-password-123!");
-  admin=users.save(new User("day2-admin@example.test","Admin",hash,Role.ADMIN));
-  responder=users.save(new User("day2-responder@example.test","Responder",hash,Role.RESPONDER));
-  viewer=users.save(new User("day2-viewer@example.test","Viewer",hash,Role.VIEWER));
-  outsider=users.save(new User("day2-outsider@example.test","Outsider",hash,Role.ADMIN));
-  team=teams.save(new Team("Payments Day2"));other=teams.save(new Team("Shipping Day2"));
+  admin=users.save(new User("incident-admin@example.test","Admin",hash,Role.ADMIN));
+  responder=users.save(new User("incident-responder@example.test","Responder",hash,Role.RESPONDER));
+  viewer=users.save(new User("incident-viewer@example.test","Viewer",hash,Role.VIEWER));
+  outsider=users.save(new User("incident-outsider@example.test","Outsider",hash,Role.ADMIN));
+  team=teams.save(new Team("Payments Incident"));other=teams.save(new Team("Shipping Incident"));
   members.saveAll(List.of(new TeamMember(team.getId(),admin.getId(),Role.ADMIN),
    new TeamMember(team.getId(),responder.getId(),Role.RESPONDER),new TeamMember(team.getId(),viewer.getId(),Role.VIEWER),
    new TeamMember(other.getId(),outsider.getId(),Role.ADMIN)));
-  monitored=services.save(new MonitoredService(team.getId(),"Checkout Day2",null,null,"checkout-day2"));
-  otherService=services.save(new MonitoredService(other.getId(),"Shipping Day2",null,null,"shipping-day2"));
+  monitored=services.save(new MonitoredService(team.getId(),"Checkout Incident",null,null,"checkout-incident"));
+  otherService=services.save(new MonitoredService(other.getId(),"Shipping Incident",null,null,"shipping-incident"));
   tokens.clear();
  }
  @Test void completeLifecycleInvalidTransitionAndStaleVersion() throws Exception {
