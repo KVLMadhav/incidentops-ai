@@ -13,6 +13,10 @@ Numbers follow the implementation prompts and identify publishing commits. Filen
 | 3 | Alert retries, transactional outbox, Kafka delivery, consumer receipts and Redis fallback | [Reliable delivery and caching](docs/reliability-and-sla.md#reliable-delivery-and-caching) |
 | 4 | Versioned SLA policies, deadlines, breach escalation, notification attempts and observability | [SLA and notifications](docs/sla-notifications.md) |
 
+| 5 | Knowledge base and AI investigation | **Not in this repository.** The UI shows "Not available" screens; see [final verification report](docs/final-verification-report.md) |
+| 6 | React routes, quality gates, k6 scripts, CI checks | [Day 6 report](docs/daily-reports/day-6.md), [performance (no numbers yet)](docs/performance/results.md) |
+| 7 | Verification and handover | [Final verification report](docs/final-verification-report.md), [Day 7 report](docs/daily-reports/day-7.md), [architecture diagrams](docs/architecture.md), [beginner guides](docs/guides/beginner-guides.md) |
+
 Four new numbered commits organize the existing application and preserve its earlier published history. They do not reconstruct separate historical source snapshots. See [current publishing verification](docs/publishing-verification.md); older evidence is archived under [docs/history](docs/history).
 
 ## Run locally
@@ -62,7 +66,7 @@ From `frontend`, with Node 22:
 
 ```powershell
 npm ci --no-audit --no-fund
-npm test
+npm test          # 7 API-layer tests (node --test) then 15 UI tests (Vitest)
 npm run build
 ```
 
@@ -73,3 +77,9 @@ Host backend startup needs `DB_URL=jdbc:postgresql://localhost:55432/incident_op
 The security boundary is a team. ADMIN and INCIDENT_MANAGER manage permitted policies and assignments; RESPONDER works assigned incidents; VIEWER reads only. Delivery is at least once with idempotent database effects. Deadlines use elapsed UTC time and survive policy changes, severity edits, reopening and scheduler downtime.
 
 Only local in-app notifications are implemented; no external email or Slack delivery is enabled. Dashboard analytics, WebSockets, Python/AI features and production hardening remain outside this edition. Existing schema checksums and persistent resource identifiers are preserved, including historical SQL comments in applied migrations.
+
+## Day 6 and 7 additions
+
+Routes: `/login`, `/dashboard`, `/incidents`, `/incidents/new`, `/incidents/:id`, `/alerts`, `/alerts/new`, `/services`, `/teams`, `/users` (global ADMIN), `/sla-policies`, `/notifications`, `/audit-logs`, `/knowledge`, `/ai-investigation`, `/unauthorized`. The last three feature screens report that the backend has no such capability.
+
+Configuration checks that need no Docker daemon or paid service: `sh scripts/check-compose.sh`, `sh scripts/check-no-secrets.sh`. Load scripts: [loadtest](loadtest/README.md). Status of every check, including what could not be run, is in the [final verification report](docs/final-verification-report.md).
