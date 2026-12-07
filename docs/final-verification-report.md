@@ -1,75 +1,77 @@
 # Final verification report
 
-Date: 2026-12-07. Environment of this verification: Linux sandbox, Node 22, Java 21 JDK; **Maven Central blocked (403), no Docker daemon, no PostgreSQL/Kafka/Redis, no k6, no browser**.
+Date: 2026-12-07. Environment of this verification: Linux sandbox, Node 22, Java 21 JDK; **Maven Central blocked (403), no Docker daemon, no PostgreSQL/pgvector/Kafka/Redis, no k6, no browser**.
 Status words: **PASS** = command run here and output observed. **FAIL** = run and failed. **NOT TESTED** = not run here; no claim is made.
 
 ## Ready for a local portfolio demo?
-**Not yet proven.** The code, tests and Compose file exist, and older reports in `docs/history` describe earlier backend verification, but *this* verification could not compile the backend or start the stack.
-Before demoing, on a machine with Docker and Maven access run gates B1 to D2 below, in order, and fix what they find. The frontend is verified (PASS) against mocked APIs only.
+**Not yet proven.** All stages are now in the repository, but the Spring backend (including the new knowledge and AI code) has never been compiled or started in this verification, and the stack was never run.
+On a machine with Docker and Maven access run gates B1 to D2 below, in order, and fix what they find. The new framework-free logic (chunking, embedding, ranking, prompt, validation, fake model) and the frontend are verified.
 
 ## Gate table
 | # | Gate | Command | Expected | Observed | Status | Evidence / limitation |
 |---|---|---|---|---|---|---|
-| F1 | Frontend clean install | `cd frontend && npm ci --no-audit --no-fund` | exit 0 | installed (initial baseline run) | PASS | uses `package-lock.json` |
+| F1 | Frontend clean install | `cd frontend && npm ci --no-audit --no-fund` | exit 0 | installed | PASS | uses `package-lock.json` |
 | F2 | API-layer tests | `npm run test:api` | all pass | 7 passed, 0 failed | PASS | refresh single-flight, retry, sign-out |
-| F3 | UI tests | `npm run test:ui` | all pass | 15 passed, 0 failed | PASS | `fetch` is mocked; proves UI logic, not the server |
-| F4 | Production build | `npm run build` | exit 0 | built, 288.6 kB JS (90.3 kB gzip) | PASS | |
-| C1 | Compose valid | `sh scripts/check-compose.sh` | valid with throwaway env, rejects blank secrets | both "OK" | PASS | static check; nothing started |
-| C2 | No committed secrets | `sh scripts/check-no-secrets.sh` | OK | "OK: no committed credentials found" | PASS | pattern check, not a full audit |
-| C3 | CI file parses | `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` | parses | parsed | PASS | workflow never run on GitHub: NOT TESTED |
-| C4 | k6 scripts parse | `node --check --input-type=module < loadtest/*.js` | exit 0 | 5 files ok | PASS | syntax only; k6 not run |
-| B1 | Backend compile + unit tests | `cd backend && sh ./mvnw -B package` | build success | wrapper could not download Maven; `mvn` could not resolve dependencies (403) | **NOT TESTED** | environment limit, not a code verdict |
-| B2 | Backend integration tests | `sh ./mvnw -B -Ppostgres-it verify` | pass | not run | **NOT TESTED** | needs Docker |
-| B3 | Flyway on empty PostgreSQL | covered by B2 | V1 to V10 apply | not run | **NOT TESTED** | |
-| D1 | Images build / stack healthy | `./scripts/start.ps1` | all healthchecks pass | not run | **NOT TESTED** | no Docker daemon |
-| D2 | Smoke scripts | `./scripts/smoke-auth-catalog.ps1`, `./scripts/smoke-incidents.ps1` | pass | not run | **NOT TESTED** | PowerShell + stack needed |
-| E1 | End-to-end incident flow (below) | manual / smoke scripts | see list | not run | **NOT TESTED** | |
-| P1 | Load tests, EXPLAIN, Redis experiment | see `docs/performance/results.md` | numbers | none taken | **NOT TESTED** | |
-| A1 | Live AI provider | n/a | n/a | no AI feature in repo | **NOT_FOUND** | |
+| F3 | UI tests | `npm run test:ui` | all pass | 22 passed, 0 failed | PASS | `fetch` is mocked; proves UI logic, not the server |
+| F4 | Production build | `npm run build` | exit 0 | built, 300 kB JS (93 kB gzip) | PASS | |
+| K1 | Knowledge/AI core logic tests | `javac` of `knowledge/` + `ai/` core classes and 7 test classes, run with a JUnit stand-in | all pass | 37 executed, 37 passed, 0 failed | PASS (with caveat) | not real JUnit/Maven; same test source files will run under `mvn test` |
+| K2 | Fixture retrieval evaluation | part of K1 (`RetrievalEvaluationTest`) | expected runbook in top 3 | rank 1 for all 6 queries | PASS (in-memory only) | does not exercise PostgreSQL FTS or pgvector |
+| C1 | Compose valid | `sh scripts/check-compose.sh` | valid with throwaway env, rejects blank secrets | both "OK" | PASS | static; nothing started; includes the new pgvector build context and AI variables |
+| C2 | No committed secrets | `sh scripts/check-no-secrets.sh` | OK | OK | PASS | pattern check, not a full audit |
+| C3 | CI file parses | `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` | parses | parsed | PASS | never run on GitHub |
+| C4 | k6 scripts parse | `node --check --input-type=module < loadtest/*.js` | exit 0 | 5 files ok | PASS | syntax only |
+| C5 | Java parse check | `javac -proc:none` over all main and new test sources | no syntax errors | none in new files; remaining errors are only missing-library symbols | PASS (syntax only) | says nothing about types or Spring wiring |
+| B1 | Backend compile + unit tests | `cd backend && sh ./mvnw -B package` | build success | could not download Maven or dependencies (403) | **NOT TESTED** | environment limit |
+| B2 | Backend integration tests | `sh ./mvnw -B -Ppostgres-it verify` | pass | not run | **NOT TESTED** | needs Docker; includes `KnowledgeAndAiIT` (pgvector image) and `AiDisabledIT` |
+| B3 | Flyway V1 to V11 on H2 and V1 to V12 on pgvector PostgreSQL | covered by B2 | all apply | not run | **NOT TESTED** | `CREATE EXTENSION vector`, HNSW and generated `tsvector` untested |
+| D1 | pgvector image builds, stack healthy | `./scripts/start.ps1` | healthchecks pass | not run | **NOT TESTED** | `docker/postgres/Dockerfile` never built |
+| D2 | Smoke scripts | `./scripts/smoke-auth-catalog.ps1`, `./scripts/smoke-incidents.ps1` | pass | not run | **NOT TESTED** | |
+| E1 | End-to-end incident + knowledge + AI flow | see `docs/reports/verification-and-handover.md` | works | not run | **NOT TESTED** | |
+| P1 | Load tests, EXPLAIN, Redis experiment | `docs/performance/results.md` | numbers | none | **NOT TESTED** | |
+| A1 | Live AI provider | `AI_PROVIDER=http` with your key | works | never called | **NOT TESTED** | `HttpAiModelClient` written, not exercised |
 
-Test counts are per command; skipped or unexecuted tests are not added to any total. Total executed in this verification: 7 + 15 = 22 frontend tests. Backend executed: **0**.
-The backend source contains 14 test classes (`*Test` and `*IT`) which were counted by reading the files, not by running them.
+Counts per command are never added together across kinds: frontend executed 7 + 22 = 29; knowledge/AI core executed 37 (stand-in runner). Backend Maven tests executed: **0**.
+The backend now has 23 Java test classes: 14 earlier, 2 new integration classes (`KnowledgeAndAiIT`, `AiDisabledIT`) and 7 new unit-test classes. They were counted by reading files, not by running Maven.
 
 ## Feature classification
 | Feature | Status | Basis |
 |---|---|---|
-| Login, refresh rotation, logout, registration as viewer | IMPLEMENTED_NOT_FULLY_VERIFIED | code and ITs exist; backend not run here. Frontend side IMPLEMENTED_AND_VERIFIED against mocks |
-| Team roles and cross-team isolation | IMPLEMENTED_NOT_FULLY_VERIFIED | `CatalogSecurityIntegrationTest`, lifecycle ITs exist; not run here |
-| Service catalog | IMPLEMENTED_NOT_FULLY_VERIFIED | same |
+| Login, refresh rotation, logout, registration as viewer | IMPLEMENTED_NOT_FULLY_VERIFIED | code and ITs exist; backend not run here |
+| Team roles, cross-team isolation, service catalog | IMPLEMENTED_NOT_FULLY_VERIFIED | ITs exist; not run here |
 | Alerts, deduplication, retry conflicts | IMPLEMENTED_NOT_FULLY_VERIFIED | tests exist; not run here |
-| Incident lifecycle, assignment, notes, optimistic locking, audit | IMPLEMENTED_NOT_FULLY_VERIFIED | tests exist; UI conflict path verified with mocks |
-| Outbox, Kafka, idempotent consumer, DLT | IMPLEMENTED_NOT_FULLY_VERIFIED | `KafkaDeliveryIT`, `InfrastructureIT`; not run here |
-| Redis cache with database fallback | IMPLEMENTED_NOT_FULLY_VERIFIED | `InfrastructureIT`; not run here |
-| SLA policies, deadlines, breach scheduler | IMPLEMENTED_NOT_FULLY_VERIFIED | `SlaOperationsIntegrationTest`, `PostgresSlaIT`; not run here |
-| In-app notifications with retry | IMPLEMENTED_NOT_FULLY_VERIFIED | same; no email/Slack by design |
-| Prometheus/Grafana | IMPLEMENTED_NOT_FULLY_VERIFIED | config exists; never started here |
-| React routes, protected routes, role-aware UI | IMPLEMENTED_AND_VERIFIED (mocked) | 15 UI tests |
-| Docker/Compose, CI | IMPLEMENTED_NOT_FULLY_VERIFIED | static checks pass; never run |
+| Incident lifecycle, optimistic locking, audit | IMPLEMENTED_NOT_FULLY_VERIFIED | tests exist; UI 409 path verified with mocks |
+| Outbox, Kafka, idempotent consumer, DLT, Redis fallback | IMPLEMENTED_NOT_FULLY_VERIFIED | `KafkaDeliveryIT`, `InfrastructureIT`; not run here |
+| SLA policies, breach scheduler, in-app notifications | IMPLEMENTED_NOT_FULLY_VERIFIED | `SlaOperationsIntegrationTest`, `PostgresSlaIT`; not run here |
+| Prometheus/Grafana | IMPLEMENTED_NOT_FULLY_VERIFIED | config exists; never started |
+| Chunking, hashing embedding, hybrid ranking, prompt building, output and citation validation, fake provider | IMPLEMENTED_AND_VERIFIED (unit level) | K1 |
+| Knowledge ingestion and search APIs (team and service scoped SQL, reingestion versions) | IMPLEMENTED_NOT_FULLY_VERIFIED | code and `KnowledgeAndAiIT` written; never compiled or run |
+| pgvector/tsvector migration and indexes | IMPLEMENTED_NOT_FULLY_VERIFIED | SQL written; never applied |
+| Read-only AI investigation, AI-off behaviour, failure codes, provenance storage | IMPLEMENTED_NOT_FULLY_VERIFIED | code, `KnowledgeAndAiIT`, `AiDisabledIT` written; never run |
+| Live AI provider (`HttpAiModelClient`) | PARTIAL | written; never called; no live evidence exists |
+| Learned (semantic-model) embeddings | NOT_FOUND | only the local hashing embedding exists |
+| React routes, protected routes, role-aware UI, knowledge and AI screens | IMPLEMENTED_AND_VERIFIED (mocked) | F3 |
+| Docker/Compose (incl. pgvector image), CI | IMPLEMENTED_NOT_FULLY_VERIFIED | static checks pass; never run |
 | k6 scripts, SQL/Redis experiments | PARTIAL | written, parse-checked, never executed; no results |
-| Team-wide audit list API and screen | NOT_FOUND | per-incident audit only |
-| Knowledge base, keyword/semantic/hybrid search, pgvector | NOT_FOUND | no code, no migration |
-| AI investigation, fake/live provider, prompt-injection defence | NOT_FOUND | no code |
+| Team-wide audit list API and screen | NOT_FOUND | per-incident audit only; screen says so |
 | Screenshots | NOT_FOUND | none captured |
 
 ## Critical gaps and risks
-- **Backend unverified in this pass** (compile, tests, migrations). Highest priority.
-- **the knowledge and AI stage (knowledge/AI) is not in the repository.** Its UI shows an honest "Not available" screen. Requirements for retrieval authorization, prompt-injection tests and AI failure tests cannot be met.
-- No JUnit tests were added for retrieval or AI because there is nothing to test.
-- UI tests mock the network; field-name drift between UI and API would not be caught by them.
-- Session lives in memory: reload logs the user out (a deliberate security trade-off).
-- Users page visibility depends on the global role returned by `/users/me`; the server is authoritative (403 shown as "Not allowed").
+- **Backend unverified in this pass** (compile, tests, migrations, pgvector). Highest priority. Likely first-run problems: SQL in `KnowledgeService` (`websearch_to_tsquery` join form, `?::vector` casts), pgvector image build, HNSW with team filtering (with a few rows it is fine; at scale filtered HNSW queries can return fewer than K rows).
+- Default embedding is a hashing function, so "semantic" search is word and stem overlap, not meaning. This is disclosed in the UI docs and code.
+- UI tests mock the network; field-name drift between UI and API would not be caught by them. `KnowledgeAndAiIT` is the real check once it runs.
+- Session lives in memory: reload logs the user out (deliberate).
 - Only in-app notifications; no external delivery.
+- No evidence yet that the live provider path works, and it must not be claimed.
 
-## Scenario checklist (expected behaviour; none re-run here)
+## Scenario checklist (expected behaviour; none re-run end to end here)
 | Scenario | Where it is covered | Status |
 |---|---|---|
-| Stale incident update → 409, UI reloads | `#completeLifecycleInvalidTransitionAndStaleVersion`; UI test | backend NOT TESTED here; UI PASS (mock) |
-| Duplicate alert REST retry | `#exactAlertRetriesAreEquivalent...` | NOT TESTED here |
-| Kafka redelivery | `KafkaDeliveryIT` | NOT TESTED here |
-| Outbox recovery | `#kafkaOutageRetainsOutbox...` | NOT TESTED here |
-| Redis outage | `InfrastructureIT#stoppedRedis...` | NOT TESTED here |
-| Scheduler concurrency | `#twoSchedulerInstances...` | NOT TESTED here |
-| Notification failure/retry | `#oneFailureRetries...` | NOT TESTED here |
-| Expired/revoked token, role bypass | `AuthIntegrationTest`, `RefreshIntegrationTest` | NOT TESTED here |
-| Invalid transition | lifecycle IT | NOT TESTED here |
-| Malformed model output, provider timeout, empty retrieval | none | NOT_FOUND |
+| Stale incident update → 409, UI reloads | lifecycle IT; UI test | backend NOT TESTED; UI PASS (mock) |
+| Duplicate alert, Kafka redelivery, outbox recovery, Redis outage, scheduler concurrency, notification retry | existing ITs | NOT TESTED here |
+| Expired/revoked token, role bypass, invalid transition | existing ITs | NOT TESTED here |
+| Cross-team knowledge probing returns nothing / 404 | `KnowledgeAndAiIT` | NOT TESTED here |
+| Prompt injection in a runbook cannot add a citation or change state | prompt/validator/fake unit tests (PASS); `KnowledgeAndAiIT` (NOT TESTED) | split |
+| Malformed model output, forged citation | validator unit tests (PASS); IT (NOT TESTED) | split |
+| Provider timeout (one retry), rate limit (no retry) | IT only | NOT TESTED here |
+| Empty retrieval → no model call | IT only | NOT TESTED here |
+| AI off keeps ordinary APIs healthy | `AiDisabledIT` (H2) and UI test | IT NOT TESTED; UI PASS |

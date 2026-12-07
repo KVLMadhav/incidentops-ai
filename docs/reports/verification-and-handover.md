@@ -2,10 +2,11 @@
 
 The full gate table, feature classification and risks are in [docs/final-verification-report.md](../final-verification-report.md). Summary:
 
-- **Run and passed here:** 22 frontend tests (7 API-layer + 15 UI), production build, Compose validity (with and without secrets), secret scan, CI YAML parse, k6 syntax check.
+- **Run and passed here:** 29 frontend tests (7 API-layer + 22 UI), 37 knowledge/AI core tests (stand-in runner, not Maven), production build, Compose validity (with and without secrets), secret scan, CI YAML parse, k6 syntax check.
 - **Not run here (NOT TESTED):** backend compile and all Java tests (Maven Central blocked), Docker stack, browser walkthrough, k6, EXPLAIN, Redis experiment, GitHub Actions.
-- **Not in the repository (NOT_FOUND):** knowledge base, retrieval, pgvector, AI investigation, team-wide audit list, screenshots.
-- **Defects fixed this pass:** none found in backend (could not be built). Frontend: routing/login-return race found by the new tests and fixed.
+- **Implemented but never run (Spring, SQL, pgvector, Docker image):** knowledge ingestion and search, AI investigation, their ITs.
+- **Not in the repository (NOT_FOUND):** learned embeddings, a live-provider run, team-wide audit list, screenshots.
+- **Defects found by tests and fixed:** login redirect lost the query string (deep link to `/ai-investigation?incident=...` landed without the incident); a prompt-injection unit test asserted the wrong string. Backend could not be built, so no backend defects could be found.
 - **Local demo readiness:** not yet proven; run the gates B1 to D2 first.
 
 ## Demo sequence (to run on your machine; each step is unverified until you do)
@@ -15,6 +16,7 @@ The full gate table, feature classification and risks are in [docs/final-verific
 4. Create an incident from the alert, assign a responder, add a note, then acknowledge → investigate → mitigate → resolve → reopen.
 5. Open `/incidents/<id>`: check timeline, audit entries, SLA countdown; open `/notifications` for delivery history.
 6. Try a viewer account: no create link, `/incidents/new` shows "Not allowed"; call a mutating API directly with the viewer token and expect 403.
+6b. Knowledge and AI: set `AI_ENABLED=true`, `AI_PROVIDER=fake` in `.env`, `docker compose up -d --build`, add a runbook at `/knowledge`, search it, run an investigation from an incident, then set `AI_ENABLED=false` and confirm the page explains it.
 7. Optional: `docker compose --profile observability up -d`, open Grafana and Prometheus.
 8. Shut down: `docker compose down` (keeps volumes).
 

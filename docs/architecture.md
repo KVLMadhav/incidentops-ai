@@ -116,9 +116,18 @@ flowchart LR
 ```
 No email or Slack adapter exists.
 
-## Knowledge retrieval (PROPOSED, not implemented)
+## Knowledge retrieval and AI investigation
 ```mermaid
 flowchart LR
-  doc["runbook"] --> chunk["chunk + embed"] --> store[("pgvector table, team_id on every row")]
-  q["query"] --> authz["filter by team BEFORE ranking"] --> store --> rank["keyword + vector hybrid score"] --> ans["cited sources"]
+  doc["runbook (.md/.txt)"] --> ingest["KnowledgeService.ingest: TextChunker + HashingEmbeddingClient"]
+  ingest --> store[("knowledge_documents / knowledge_chunks (embedding vector(64), search_vector tsvector)")]
+  q["search or incident text"] --> scope["WHERE team_id, active, service scope"]
+  scope --> kw["keyword: websearch_to_tsquery + ts_rank_cd"]
+  scope --> vec["vector: embedding <=> query (cosine)"]
+  store --> kw & vec
+  kw & vec --> rank["HybridRanker 0.4 keyword + 0.6 vector"]
+  rank --> hits["authorized hits with scores"]
+  hits --> prompt["InvestigationPrompt (data fenced)"] --> model["AiModelClient (fake | http | disabled)"]
+  model --> check["InvestigationValidator: schema + every citation in retrieved set"]
+  check --> saved[("ai_investigations + ai_investigation_sources")]
 ```

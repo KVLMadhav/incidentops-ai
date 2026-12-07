@@ -18,4 +18,4 @@
 
 **Docker.** Packages each service so it runs the same everywhere. `compose.yaml` starts the stack; named volumes keep data when you run `docker compose down`.
 
-**Full-text search, pgvector, RAG.** NOT implemented in this repository. Full-text search = keyword matching inside PostgreSQL; pgvector = storing number-vectors so similar meaning can be found; RAG = fetch relevant passages first, then let a model answer using only them. See the PROPOSED diagram in [architecture.md](../architecture.md).
+**Full-text search, pgvector, RAG.** Implemented as an optional layer: full-text search is PostgreSQL keyword matching (`search_vector`, `websearch_to_tsquery`); pgvector stores number-lists (`embedding vector(64)`) so close meaning can be found; RAG means fetch authorized passages first, then let a model answer using only them. Read [knowledge-and-ai.md](../knowledge-and-ai.md); the embedding used by default is a local hashing function, not a learned model.

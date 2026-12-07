@@ -19,13 +19,11 @@ Anything needing those is marked NOT TESTED. Nothing below is a measured perform
 | SLA policies | `/sla-policies` | `GET/PUT /teams/{id}/sla/policies` | existed |
 | Notifications | `/notifications` | `GET /teams/{id}/notifications` and delivery/attempt history | now a page |
 | Audit logs | `/audit-logs` | **no team-wide API** (per-incident audit is on the incident page) | explicit "not available" screen |
-| Knowledge Base | `/knowledge` | **no backend capability in this repository** | explicit "not available" screen |
-| AI Investigation | `/ai-investigation` | **no backend capability in this repository** | explicit "not available" screen |
+| Knowledge Base | `/knowledge` | `POST/GET /teams/{id}/knowledge/documents`, `GET .../knowledge/search` | added (see [knowledge-and-ai.md](../knowledge-and-ai.md)) |
+| AI Investigation | `/ai-investigation` | `GET /ai/status`, `POST/GET .../incidents/{id}/ai-investigation(s)` | added; shows AI-off, fake-vs-live label, sources, advisory actions |
 | Unauthorized / Not found | `/unauthorized`, `*` | none | **added** |
 
-**Important finding:** the repository contains numbered stages 1 to 4 only (identity, incidents, reliability, SLA and notifications). There is no knowledge, retrieval, pgvector or AI code and no migration for it.
-Requirements that depend on it (retrieval authorization tests, AI failure tests, fake versus live provider labels, knowledge upload, pgvector in Compose) therefore **cannot be implemented honestly on top of this code** and are listed as NOT_FOUND in the the verification stage report.
-The knowledge and AI stage as described in the prompt is not in this repository. If it exists elsewhere (another branch or folder), push it and these two screens can be wired to it.
+**Continuity note:** the repository originally held only the identity, incident, reliability and SLA stages. The knowledge and AI backend was added afterwards in the same style (team-scoped paths, `JdbcTemplate` services, `ApiException` codes, Flyway V11 and a PostgreSQL-only V12) and is described in [knowledge-and-ai.md](../knowledge-and-ai.md). The only remaining screen without a backend is the team-wide audit list.
 
 ## 2. What changed
 
@@ -41,7 +39,7 @@ The knowledge and AI stage as described in the prompt is not in this repository.
 | Gate | Command | Result | Count | Evidence |
 |---|---|---|---|---|
 | Frontend API-layer tests | `cd frontend && npm run test:api` | PASS | 7 passed, 0 failed | terminal output of this session |
-| Frontend UI tests (new) | `cd frontend && npm run test:ui` | PASS | 15 passed, 0 failed | `frontend/src/app.ui.test.jsx` |
+| Frontend UI tests (new) | `cd frontend && npm run test:ui` | PASS | 22 passed, 0 failed | `frontend/src/app.ui.test.jsx` |
 | Frontend production build | `cd frontend && npm run build` | PASS | n/a | `dist/` generated, 288.6 kB JS |
 | `docker compose config` with throwaway env | `sh scripts/check-compose.sh` | PASS | n/a | prints "OK" twice; also proves compose refuses to start with blank secrets |
 | Secret check | `sh scripts/check-no-secrets.sh` | PASS | n/a | prints "OK" |
@@ -55,8 +53,8 @@ The knowledge and AI stage as described in the prompt is not in this repository.
 
 The 15 UI tests mock `fetch`; they prove the screens behave correctly **given** the API shapes the code expects, not that the real server returns those shapes. The Spring `*IT` tests are what cover the server side.
 
-### UI test coverage (15)
-login redirect and return; wrong-credentials message; unknown address; viewer has no create link or Users link; viewer blocked on `/incidents/new`; admin Users page; non-admin blocked on `/users`; manager sees create link; severity filter reaches the server; empty list; transition sends current `version` and shows the response; **409 STALE_VERSION explains and reloads current data**; missing incident; 500 error message; Knowledge/AI screens say "Not available" while the dashboard still works.
+### UI test coverage (22)
+login redirect and return; wrong-credentials message; unknown address; viewer has no create link or Users link; viewer blocked on `/incidents/new`; admin Users page; non-admin blocked on `/users`; manager sees create link; severity filter reaches the server; empty list; transition sends current `version` and shows the response; **409 STALE_VERSION explains and reloads current data**; missing incident; 500 error message; knowledge list, search and add (manager) versus read-only (viewer); AI investigation run with fake-provider label, sources and advisory actions; AI-off notice; provider-timeout message; viewer cannot run; audit screen honest about having no API.
 
 ### Backend test map (existing tests, not re-run here)
 | Requested topic | Existing test (file#method) | Gap |
@@ -71,10 +69,11 @@ login redirect and return; wrong-credentials message; unknown address; viewer ha
 | SLA scheduler | `SlaOperationsIntegrationTest#twoSchedulerInstances...`, `PostgresSlaIT` | none seen |
 | Notification retry | `SlaOperationsIntegrationTest#oneFailureRetries...` | none seen |
 | Redis fallback | `#redisFailureFallsBackAndAuthorization...`, `InfrastructureIT#stoppedRedis...` | none seen |
-| Retrieval authorization | none | **no retrieval feature exists** |
-| AI failure behavior | none | **no AI feature exists** |
+| Retrieval authorization | `KnowledgeAndAiIT#anotherTeamsKnowledgeIsNeverReturnedOrReadable`, `#knowledgeScopedToAnotherServiceIsNotRetrieved...` | written, never run (needs Docker + pgvector) |
+| AI failure behavior | `KnowledgeAndAiIT` (malformed, citation, timeout, rate limit, empty retrieval, injection), `AiDisabledIT` | written, never run |
+| Chunking, embedding, ranking, prompt, validator, fake provider | `knowledge/*Test`, `ai/*Test` | **37 executed here** with a JUnit stand-in (see report) |
 
-I did not add Java tests: they could not be compiled here, and uncompiled test code would be a claim without evidence.
+The framework-free classes and their tests were compiled with plain `javac` and executed here through a small JUnit stand-in (real JUnit was not available). The Spring-dependent code and integration tests could not be compiled here and are NOT TESTED.
 
 ## 4. Measurements
 None taken. `docs/performance/results.md` lists the commands and leaves every number PENDING.
