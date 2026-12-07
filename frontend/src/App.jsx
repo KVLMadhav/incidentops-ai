@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { SLACountdown, SLAPolicies, Notifications } from './SLAViews';
-import { Dashboard, Teams, Users, Unauthorized, NotFound, KnowledgeBase, AiInvestigation, AuditLogs, NotificationsPage } from './Pages';
+import { Dashboard, Teams, Users, Unauthorized, NotFound, AuditLogs, NotificationsPage } from './Pages';
+import { KnowledgeBase, AiInvestigation } from './Knowledge';
 import { request, acceptSession, subscribeSession, signOut } from './api';
 
 const NEXT = { OPEN: 'ACKNOWLEDGED', ACKNOWLEDGED: 'INVESTIGATING', INVESTIGATING: 'MITIGATED',
@@ -166,7 +167,7 @@ export default function App() {
               <option value="">None</option>{alerts.filter(a => a.serviceId === form.serviceId).map(a => <option key={a.id} value={a.id}>{a.title}</option>)}</select></label>
               <button disabled={busy} onClick={createIncident}>Create incident</button></>}</div>
   );
-  if (!token && path !== '/login') return <Navigate to="/login" replace state={{ from: path }}/>;
+  if (!token && path !== '/login') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }}/>;
   if (token && (path === '/login' || path === '/')) return <Navigate to={path === '/login' && location.state?.from && location.state.from !== '/login' ? location.state.from : '/dashboard'} replace/>;
   if (!token) return <main className="login"><h1>IncidentOps AI</h1><p>Sign in to your team workspace.</p>
     <form onSubmit={loginSubmit}>{register && <label>Display name<input value={displayName} maxLength={100} onChange={e => setDisplayName(e.target.value)} required/></label>}
@@ -192,7 +193,8 @@ export default function App() {
        view === 'teams' ? <Teams teams={teams} team={team} token={token}/> :
        view === 'users' ? (globalRole && globalRole !== 'ADMIN' ? <Unauthorized/> : <Users token={token}/>) :
        view === 'notifications' ? <NotificationsPage count={notifications.length}><Notifications key={team} team={team} token={token} notifications={notifications}/></NotificationsPage> :
-       view === 'audit' ? <AuditLogs/> : view === 'knowledge' ? <KnowledgeBase/> : view === 'ai' ? <AiInvestigation/> :
+       view === 'audit' ? <AuditLogs/> : view === 'knowledge' ? <KnowledgeBase team={team} token={token} role={role} services={services}/> :
+       view === 'ai' ? <AiInvestigation team={team} token={token} role={role} incidents={incidents}/> :
        view === 'unauthorized' ? <Unauthorized/> : view === 'notfound' ? <NotFound/> :
        view === 'incident-new' && !canRespond ? <Unauthorized/> : view === 'alert-new' && !canRespond ? <Unauthorized/> :
        view === 'incident-new' || view === 'alert-new' ? formCard :
@@ -227,6 +229,7 @@ export default function App() {
         {canRespond && <p><NavLink to={view === 'alerts' ? '/alerts/new' : '/incidents/new'}>{view === 'alerts' ? 'Submit alert' : 'Create incident'}</NavLink></p>}
       </section><section>{selected ? <><h2>{selected.incidentNumber}</h2><p>{selected.title}</p><p>{selected.severity} · {selected.status} · version {selected.version}</p>
         <p>{selected.description}</p><p>Assignee: {selected.assigneeUserId || 'Unassigned'}</p>
+        <p><NavLink to={'/ai-investigation?incident=' + selected.id}>AI investigation for this incident</NavLink></p>
         {!canWorkSelected && role === 'RESPONDER' && <p>A manager must assign this incident to you before you can respond.</p>}
         {canWorkSelected && <><div className="card"><h3>Response</h3>
           <label>Reason<input value={form.reason} onChange={e => setField('reason', e.target.value)}/></label>

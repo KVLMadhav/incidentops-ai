@@ -7,11 +7,15 @@ import App from './App';
 import { clearSession } from './api';
 
 const TEAM = 't1';
-let calls, role, userRole, incident, failNext, incidentList;
+let calls, role, userRole, incident, failNext, incidentList, aiEnabled, investigations, docs;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const makeIncident = (o = {}) => ({ id: 'i1', incidentNumber: 'INC-1', title: 'DB down', description: 'd', severity: 'SEV1', status: 'OPEN',
   version: 1, assigneeUserId: 'me', serviceId: 's1', ...o });
 
+const makeInvestigation = () => ({ id: 'inv1', incidentId: 'i1', status: 'COMPLETED', provider: 'fake', model: 'fake-deterministic-v1', fakeProvider: true, promptVersion: 'investigation-v1', errorCode: null,
+  result: { summary: 'Pool exhaustion likely', confidence: 'MEDIUM', confidenceExplanation: 'Two sources matched.', probableCauses: [{ cause: 'Pool too small', evidence: ['c1'] }],
+    recommendedActions: ['Restart instances one at a time'], missingEvidence: ['No metrics supplied'], limitations: ['Fake provider'] },
+  sources: [{ chunkId: 'c1', documentId: 'd1', documentTitle: 'Pool runbook', documentVersion: 1, heading: 'Mitigation', excerpt: 'Restart instances', rank: 1, score: 0.9 }] });
 function fetchStub(url, options = {}) {
   const u = new URL(url, 'http://x'); const method = options.method || 'GET';
   calls.push({ method, path: u.pathname, query: u.search, body: options.body ? JSON.parse(options.body) : null });
@@ -21,6 +25,12 @@ function fetchStub(url, options = {}) {
   if (p === '/teams') return json({ items: [{ id: TEAM, name: 'Platform', role }] });
   if (p === '/users/me') return json({ id: 'me', role: userRole });
   if (p === '/users') return userRole === 'ADMIN' ? json({ items: [{ id: 'u', displayName: 'Ada', email: 'a@x.io', role: 'ADMIN', enabled: true }], totalPages: 1 }) : json({ code: 'FORBIDDEN', message: 'no' }, 403);
+  if (p.endsWith('/ai/status')) return json({ enabled: aiEnabled, provider: 'fake', model: 'fake-deterministic-v1', fakeProvider: true, embeddingModel: 'local-hashing-v1', embeddingDimension: 64 });
+  if (p.endsWith('/ai-investigations')) return json(investigations);
+  if (p.endsWith('/ai-investigation') && method === 'POST') { const inv = makeInvestigation(); investigations = [inv, ...investigations]; return json(inv, 201); }
+  if (p.endsWith('/knowledge/documents') && method === 'POST') return json({ id: 'd2', title: 'New', version: 1, chunkCount: 3, unchanged: false }, 201);
+  if (p.endsWith('/knowledge/documents')) return json({ items: docs, totalPages: 1 });
+  if (p.endsWith('/knowledge/search')) return json({ mode: 'HYBRID', count: 1, hits: [{ chunkId: 'c1', documentId: 'd1', documentTitle: 'Pool runbook', documentVersion: 1, heading: 'Mitigation', excerpt: 'Restart instances one at a time', score: 0.91, keywordScore: 2.1, vectorScore: 0.8 }] });
   if (p.endsWith('/services')) return json({ items: [{ id: 's1', name: 'api', active: true }] });
   if (p.endsWith('/members')) return json({ items: [{ userId: 'me', displayName: 'Me', role }] });
   if (p.endsWith('/summary')) return json({ active: 3, total: 9, breachedTargets: 1, generatedAt: new Date().toISOString() });
@@ -41,7 +51,7 @@ async function signIn() {
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
   return user;
 }
-beforeEach(() => { clearSession(); calls = []; role = 'ADMIN'; userRole = 'ADMIN'; incident = makeIncident(); failNext = null; incidentList = null;
+beforeEach(() => { clearSession(); calls = []; role = 'ADMIN'; userRole = 'ADMIN'; incident = makeIncident(); failNext = null; incidentList = null; aiEnabled = true; investigations = []; docs = [{ id: 'd1', title: 'Pool runbook', version: 1, sourceType: 'RUNBOOK_MARKDOWN', chunkCount: 4 }];
   global.fetch = vi.fn(async (u, o) => fetchStub(u, o)); global.crypto.randomUUID ??= () => 'uuid'; });
 
 describe('authentication and protected routes', () => {
@@ -130,13 +140,62 @@ describe('incident list and detail', () => {
   });
 });
 
-describe('honest unavailable screens', () => {
-  test('AI investigation and knowledge base say they are not available and leave the app usable', async () => {
-    open('/ai-investigation'); const user = await signIn();
-    expect(await screen.findByText('Not available in this backend.')).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Knowledge base' }));
-    expect(await screen.findByRole('region', { name: 'Knowledge Base' })).toBeInTheDocument();
+describe('knowledge base', () => {
+  test('lists documents and searches with scores and links', async () => {
+    open('/knowledge'); const user = await signIn();
+    expect(await screen.findByText(/4 chunks/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Query'), 'pool timeout');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Restart instances one at a time')).toBeInTheDocument();
+    expect(calls.some(c => c.path.endsWith('/knowledge/search') && c.query.includes('mode=HYBRID'))).toBe(true);
+    expect(screen.getAllByRole('link', { name: 'Pool runbook' }).length).toBeGreaterThan(0);
+  });
+  test('manager can add a document; viewer only reads', async () => {
+    open('/knowledge'); const user = await signIn();
+    await user.type(await screen.findByLabelText('Title'), 'New');
+    await user.type(screen.getByLabelText('Content'), 'some words');
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
+    expect(await screen.findByText('Saved version 1 with 3 chunks.')).toBeInTheDocument();
+  });
+  test('viewer sees no add form', async () => {
+    role = 'VIEWER'; userRole = 'VIEWER'; open('/knowledge'); await signIn();
+    expect(await screen.findByText(/can search and read documents/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save document' })).toBeNull();
+  });
+});
+
+describe('AI investigation', () => {
+  test('runs an investigation and labels fake-provider output with sources and advisory actions', async () => {
+    open('/ai-investigation?incident=i1'); const user = await signIn();
+    await user.click(await screen.findByRole('button', { name: 'Run investigation' }));
+    expect(await screen.findByText(/Fake provider: deterministic test output/)).toBeInTheDocument();
+    expect(screen.getByText(/Pool exhaustion likely/)).toBeInTheDocument();
+    expect(screen.getByText(/Recommended actions \(advisory only/)).toBeInTheDocument();
+    expect(screen.getByText('No metrics supplied')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pool runbook' })).toHaveAttribute('href', '/knowledge?doc=d1');
+  });
+  test('AI disabled: explains it, offers no run button, rest of the app still works', async () => {
+    aiEnabled = false; open('/ai-investigation?incident=i1'); const user = await signIn();
+    expect(await screen.findByText(/AI is turned off for this deployment/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run investigation' })).toBeNull();
     await user.click(screen.getByRole('link', { name: 'Dashboard' }));
     expect(await screen.findByText(/Active incidents: 3/)).toBeInTheDocument();
+  });
+  test('provider timeout shows a clear message and keeps the page usable', async () => {
+    open('/ai-investigation?incident=i1'); const user = await signIn();
+    const button = await screen.findByRole('button', { name: 'Run investigation' });
+    failNext = (p, m) => p.endsWith('/ai-investigation') && m === 'POST'; failNext.status = 504; failNext.body = { code: 'AI_TIMEOUT', message: 'x' };
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The AI provider took too long');
+    expect(screen.getByRole('button', { name: 'Run investigation' })).toBeEnabled();
+  });
+  test('viewer cannot run but sees why', async () => {
+    role = 'VIEWER'; userRole = 'VIEWER'; open('/ai-investigation?incident=i1'); await signIn();
+    expect(await screen.findByText(/read past investigations but not run new ones/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run investigation' })).toBeNull();
+  });
+  test('audit log screen is still honest about having no team-wide API', async () => {
+    open('/audit-logs'); await signIn();
+    expect(await screen.findByText('Not available in this backend.')).toBeInTheDocument();
   });
 });

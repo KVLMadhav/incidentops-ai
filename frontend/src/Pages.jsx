@@ -8,12 +8,6 @@ export function Unavailable({ title, reason, needs }) {
     {needs && <p>Needed before this screen can work: <code>{needs}</code></p>}
     <p>The rest of IncidentOps is unaffected.</p></section>;
 }
-export const KnowledgeBase = () => <Unavailable title="Knowledge Base"
-  reason="This repository has no knowledge ingestion, versioning or retrieval API, so nothing can be uploaded or searched. No fake data is shown."
-  needs="POST /teams/{id}/knowledge/sources, GET /teams/{id}/knowledge/search"/>;
-export const AiInvestigation = () => <Unavailable title="AI Investigation"
-  reason="No AI investigation endpoint exists, so there are no sources, confidence or advisory actions to show. AI is effectively disabled; incidents, alerts, SLA and notifications work without it."
-  needs="POST /teams/{id}/incidents/{id}/ai-investigations"/>;
 export const AuditLogs = () => <Unavailable title="Audit logs"
   reason="Audit evidence is only exposed per incident. Open an incident to read its audit entries; there is no team-wide audit list API."
   needs="GET /teams/{id}/audit"/>;
