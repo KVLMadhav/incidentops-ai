@@ -53,7 +53,7 @@ The backend source contains 14 test classes (`*Test` and `*IT`) which were count
 
 ## Critical gaps and risks
 - **Backend unverified in this pass** (compile, tests, migrations). Highest priority.
-- **Day 5 (knowledge/AI) is not in the repository.** Its UI shows an honest "Not available" screen. Requirements for retrieval authorization, prompt-injection tests and AI failure tests cannot be met.
+- **the knowledge and AI stage (knowledge/AI) is not in the repository.** Its UI shows an honest "Not available" screen. Requirements for retrieval authorization, prompt-injection tests and AI failure tests cannot be met.
 - No JUnit tests were added for retrieval or AI because there is nothing to test.
 - UI tests mock the network; field-name drift between UI and API would not be caught by them.
 - Session lives in memory: reload logs the user out (a deliberate security trade-off).

@@ -1,4 +1,4 @@
-# Day 7 report: verification and handover
+# verification and handover
 
 The full gate table, feature classification and risks are in [docs/final-verification-report.md](../final-verification-report.md). Summary:
 

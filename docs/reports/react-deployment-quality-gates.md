@@ -1,4 +1,4 @@
-# Day 6 report: React routes, quality gates, reproducible checks
+# React routes, quality gates, reproducible checks
 
 Date: 2026-12-07. Environment: Linux cloud sandbox, Node 22.23.5, Java 21, **no Docker daemon, no Maven Central access (HTTP 403 from the proxy), no PostgreSQL, Kafka, k6 or browser**.
 Anything needing those is marked NOT TESTED. Nothing below is a measured performance number.
@@ -24,8 +24,8 @@ Anything needing those is marked NOT TESTED. Nothing below is a measured perform
 | Unauthorized / Not found | `/unauthorized`, `*` | none | **added** |
 
 **Important finding:** the repository contains numbered stages 1 to 4 only (identity, incidents, reliability, SLA and notifications). There is no knowledge, retrieval, pgvector or AI code and no migration for it.
-Requirements that depend on it (retrieval authorization tests, AI failure tests, fake versus live provider labels, knowledge upload, pgvector in Compose) therefore **cannot be implemented honestly on top of this code** and are listed as NOT_FOUND in the Day 7 report.
-Day 5 as described in the prompt is not in this repository. If it exists elsewhere (another branch or folder), push it and these two screens can be wired to it.
+Requirements that depend on it (retrieval authorization tests, AI failure tests, fake versus live provider labels, knowledge upload, pgvector in Compose) therefore **cannot be implemented honestly on top of this code** and are listed as NOT_FOUND in the the verification stage report.
+The knowledge and AI stage as described in the prompt is not in this repository. If it exists elsewhere (another branch or folder), push it and these two screens can be wired to it.
 
 ## 2. What changed
 
@@ -50,7 +50,7 @@ Day 5 as described in the prompt is not in this repository. If it exists elsewhe
 | Backend compile and unit/API tests | `cd backend && sh ./mvnw -B package` | **NOT TESTED** | 0 run | Maven Central blocked (403) here |
 | Backend PostgreSQL/Kafka/Redis ITs | `cd backend && sh ./mvnw -B -Ppostgres-it verify` | **NOT TESTED** | 0 run | no Docker daemon |
 | `docker compose build` / `up`, health URLs | `./scripts/start.ps1` | **NOT TESTED** | n/a | no Docker daemon |
-| Browser walkthrough against real backend | see Day 7 demo | **NOT TESTED** | n/a | no backend, no browser |
+| Browser walkthrough against real backend | see the demo sequence in verification-and-handover.md | **NOT TESTED** | n/a | no backend, no browser |
 | k6 runs, SQL `EXPLAIN`, Redis experiment | see `loadtest/README.md` | **NOT TESTED** | n/a | no k6/PostgreSQL/stack |
 
 The 15 UI tests mock `fetch`; they prove the screens behave correctly **given** the API shapes the code expects, not that the real server returns those shapes. The Spring `*IT` tests are what cover the server side.
