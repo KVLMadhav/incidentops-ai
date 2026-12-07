@@ -1,4 +1,6 @@
 spring:
+  flyway:
+    locations: classpath:db/migration
   datasource:
     # Separate Spring test contexts must not retain each other's incident/user rows.
     url: jdbc:h2:mem:incident_ops_${random.uuid};MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE

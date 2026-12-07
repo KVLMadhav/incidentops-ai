@@ -2,7 +2,8 @@ name: incidentops-days12
 services:
   postgres:
     restart: unless-stopped
-    image: postgres:17-alpine
+    build: ./docker/postgres
+    image: incidentops-postgres-pgvector:17
     environment:
       POSTGRES_DB: incident_ops
       POSTGRES_USER: incident_ops
@@ -30,6 +31,11 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       REDIS_HOST: redis
       LOG_FILE: /var/log/incidentops/application.log
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_HTTP_BASE_URL: ${AI_HTTP_BASE_URL:-}
+      AI_HTTP_API_KEY: ${AI_HTTP_API_KEY:-}
+      AI_HTTP_MODEL: ${AI_HTTP_MODEL:-}
     volumes:
       - api-logs:/var/log/incidentops
     ports:

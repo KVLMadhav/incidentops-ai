@@ -50,6 +50,8 @@ spring:
       hibernate.jdbc.time_zone: UTC
   flyway:
     enabled: true
+    # db/postgres holds migrations that need PostgreSQL extensions (pgvector). Tests on H2 or plain PostgreSQL list only db/migration.
+    locations: classpath:db/migration,classpath:db/postgres
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -82,6 +84,17 @@ management:
     redis:
       enabled: false
 app:
+  ai:
+    enabled: ${AI_ENABLED:false}
+    provider: ${AI_PROVIDER:none}
+    timeout-ms: ${AI_TIMEOUT_MS:20000}
+    max-attempts: 2
+    http:
+      base-url: ${AI_HTTP_BASE_URL:}
+      api-key: ${AI_HTTP_API_KEY:}
+      model: ${AI_HTTP_MODEL:}
+  knowledge:
+    embedding-dimension: 64
   notifications:
     delivery-enabled: ${NOTIFICATION_DELIVERY_ENABLED:true}
   events:

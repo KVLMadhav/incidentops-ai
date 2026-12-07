@@ -1,0 +1,25 @@
+# Knowledge integration tests: real PostgreSQL with pgvector, all migrations including db/postgres.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/postgres
+app:
+  ai:
+    enabled: true
+    provider: fake
+  ops:
+    enabled: false
+  notifications:
+    delivery-enabled: false
+  events:
+    enabled: false
+  cache:
+    enabled: false
+  sla:
+    scanning-enabled: false
+  jwt:
+    secret-base64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  bootstrap:
+    enabled: false
+logging:
+  level:
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: OFF
