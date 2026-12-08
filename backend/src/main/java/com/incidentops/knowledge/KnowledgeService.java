@@ -156,7 +156,10 @@ public class KnowledgeService {
     }
 
     private List<HybridRanker.Scored> keywordCandidates(String team, String service, String q, int fetch) {
-        List<Object> args = new ArrayList<>(List.of(q, team));
+        // websearch_to_tsquery requires every word by default. Match any word instead and let ts_rank_cd order the results.
+        String anyWord = Arrays.stream(q.split("[^\\p{L}\\p{N}]+")).filter(w -> !w.isEmpty() && !w.equalsIgnoreCase("or"))
+            .collect(java.util.stream.Collectors.joining(" or "));
+        List<Object> args = new ArrayList<>(List.of(anyWord, team));
         String scope = "";
         if (service != null) { scope = " AND (c.service_id IS NULL OR c.service_id=?)"; args.add(service); }
         args.add(fetch);
