@@ -3,7 +3,7 @@
 This stage builds on the earlier ones: it reuses team membership and roles ([security and catalog](foundation-security-and-catalog.md)),
 reads incident facts, notes, history and SLA targets ([incident lifecycle](incident-lifecycle.md), [SLA](sla-notifications.md)),
 and adds its own metrics next to the existing ones ([reliability](reliability-and-sla.md)). Verification status is in the
-[final verification report](final-verification-report.md); nothing here has run against a real PostgreSQL yet.
+[final verification report](final-verification-report.md); integration tests against PostgreSQL with pgvector passed in CI on 2026-12-08; no live AI provider has been called.
 
 ## What exists
 | Piece | Where |

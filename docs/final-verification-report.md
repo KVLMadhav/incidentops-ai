@@ -1,5 +1,7 @@
 # Final verification report
 
+> **Update 2026-12-08:** GitHub Actions passed on commit `b5851d1`: backend build, unit and integration tests (PostgreSQL with pgvector, Kafka, Redis), frontend, config checks, and a Docker stack health check. This supersedes the matching NOT TESTED rows below. Still not tested: a live AI provider, a browser walkthrough and load tests.
+
 Date: 2026-12-07. Environment of this verification: Linux sandbox, Node 22, Java 21 JDK; **Maven Central blocked (403), no Docker daemon, no PostgreSQL/pgvector/Kafka/Redis, no k6, no browser**.
 Status words: **PASS** = command run here and output observed. **FAIL** = run and failed. **NOT TESTED** = not run here; no claim is made.
 
