@@ -33,7 +33,7 @@ public final class HttpAiModelClient implements AiModelClient {
 
     @Override public String complete(String systemPrompt, String userPrompt) throws AiProviderException {
         if (baseUrl.isBlank() || apiKey.isBlank() || model.isBlank())
-            throw new AiProviderException(Kind.NOT_CONFIGURED, "Live AI provider is not fully configured");
+            throw new AiProviderException(AiProviderException.Kind.NOT_CONFIGURED, "Live AI provider is not fully configured");
         try {
             String body = json.writeValueAsString(Map.of("model", model, "temperature", 0,
                 "messages", List.of(Map.of("role", "system", "content", systemPrompt), Map.of("role", "user", "content", userPrompt)),
@@ -42,18 +42,18 @@ public final class HttpAiModelClient implements AiModelClient {
                 .header("Authorization", "Bearer " + apiKey).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() == 429) throw new AiProviderException(Kind.RATE_LIMITED, "Provider rate limit reached");
-            if (response.statusCode() >= 400) throw new AiProviderException(Kind.UNAVAILABLE, "Provider returned HTTP " + response.statusCode());
+            if (response.statusCode() == 429) throw new AiProviderException(AiProviderException.Kind.RATE_LIMITED, "Provider rate limit reached");
+            if (response.statusCode() >= 400) throw new AiProviderException(AiProviderException.Kind.UNAVAILABLE, "Provider returned HTTP " + response.statusCode());
             JsonNode content = json.readTree(response.body()).path("choices").path(0).path("message").path("content");
-            if (!content.isTextual() || content.asText().isBlank()) throw new AiProviderException(Kind.UNAVAILABLE, "Provider returned no content");
+            if (!content.isTextual() || content.asText().isBlank()) throw new AiProviderException(AiProviderException.Kind.UNAVAILABLE, "Provider returned no content");
             return content.asText();
         } catch (HttpTimeoutException e) {
-            throw new AiProviderException(Kind.TIMEOUT, "Provider did not answer in time");
+            throw new AiProviderException(AiProviderException.Kind.TIMEOUT, "Provider did not answer in time");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new AiProviderException(Kind.UNAVAILABLE, "Request interrupted");
+            throw new AiProviderException(AiProviderException.Kind.UNAVAILABLE, "Request interrupted");
         } catch (IOException | IllegalArgumentException e) {
-            throw new AiProviderException(Kind.UNAVAILABLE, "Provider could not be reached");
+            throw new AiProviderException(AiProviderException.Kind.UNAVAILABLE, "Provider could not be reached");
         }
     }
 }
