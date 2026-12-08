@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.*;
 import com.incidentops.ai.AiModelClient;
 import com.incidentops.catalog.*;
 import com.incidentops.entity.*;
+import com.incidentops.entity.Role;
 import com.incidentops.identity.team.*;
 import com.incidentops.repository.*;
 import org.junit.jupiter.api.*;
