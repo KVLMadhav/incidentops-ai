@@ -1,85 +1,105 @@
 # IncidentOps AI
 
-Incident response built with Java 21, Spring Boot 3.5.16, PostgreSQL 17, Kafka, Redis and a React/Vite client. The Java backend enforces team permissions; the frontend calls the real APIs.
+**An incident-response platform: alerts become incidents with team-scoped permissions, SLA deadlines and escalation, reliable Kafka delivery, and an optional read-only AI investigator that must cite its sources.**
 
-## Implementation sequence
+[![IncidentOps checks](https://github.com/KVLMadhav/incidentops-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/KVLMadhav/incidentops-ai/actions/workflows/ci.yml)
+[![Maven build and Docker stack](https://github.com/KVLMadhav/incidentops-ai/actions/workflows/build-and-stack.yml/badge.svg)](https://github.com/KVLMadhav/incidentops-ai/actions/workflows/build-and-stack.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange) ![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F) ![PostgreSQL 17 + pgvector](https://img.shields.io/badge/PostgreSQL-17_%2B_pgvector-blue) ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20) ![Redis](https://img.shields.io/badge/Redis-DC382D) ![React](https://img.shields.io/badge/React-Vite-61DAFB)
 
-Numbers follow the implementation prompts and identify publishing commits. Filenames, classes and editable comments use feature names.
+The Java backend enforces every permission; the React client calls the real APIs. A portfolio project for local demos, not a hardened production service.
 
-| Number | Scope | Start reading |
+## Features
+
+| Area | What is implemented | Read more |
 |---|---|---|
-| 1 | Foundation security, login/refresh/logout, team roles and service catalog | [Security and catalog](docs/foundation-security-and-catalog.md) |
-| 2 | Alerts, incident lifecycle, assignments, notes, audit and optimistic locking | [Incident lifecycle](docs/incident-lifecycle.md) |
-| 3 | Alert retries, transactional outbox, Kafka delivery, consumer receipts and Redis fallback | [Reliable delivery and caching](docs/reliability-and-sla.md#reliable-delivery-and-caching) |
-| 4 | Versioned SLA policies, deadlines, breach escalation, notification attempts and observability | [SLA and notifications](docs/sla-notifications.md) |
+| Security and catalog | Login, refresh-token rotation, logout; team roles `ADMIN`, `INCIDENT_MANAGER`, `RESPONDER`, `VIEWER`; service catalog per team | [docs](docs/foundation-security-and-catalog.md) |
+| Incident lifecycle | Alerts with deduplication, incident state machine, assignments, notes, per-incident audit history, optimistic locking (`409` on stale updates) | [docs](docs/incident-lifecycle.md) |
+| Reliable delivery | Transactional outbox, Kafka publishing with a dead-letter topic, idempotent consumer receipts, Redis cache that falls back to the database | [docs](docs/reliability-and-sla.md#reliable-delivery-and-caching) |
+| SLAs and notifications | Versioned SLA policies, deadlines in elapsed UTC time that survive policy edits, reopening and scheduler downtime, breach escalation, in-app notifications with retry | [docs](docs/sla-notifications.md) |
+| Knowledge and AI | Runbook ingestion, hybrid full-text + pgvector retrieval scoped to team and service, read-only AI investigation whose citations are validated against retrieved chunks | [docs](docs/knowledge-and-ai.md) |
+| Frontend | React/Vite routes for dashboard, incidents, alerts, services, teams, users, SLA policies, notifications, knowledge and AI investigation; role-aware UI | [report](docs/reports/react-deployment-quality-gates.md) |
+| Operations | Prometheus metrics on a private management port, Grafana, Loki/Alloy config, OpenAPI/Swagger, k6 scripts | [architecture](docs/architecture.md) |
 
-| 5 | Knowledge ingestion, hybrid retrieval and read-only AI investigation | [Knowledge and AI](docs/knowledge-and-ai.md) |
-| 6 | React routes, quality gates, k6 scripts, CI checks | [Deployment and quality gates report](docs/reports/react-deployment-quality-gates.md), [performance (no numbers yet)](docs/performance/results.md) |
-| 7 | Verification and handover | [Final verification report](docs/final-verification-report.md), [Verification and handover report](docs/reports/verification-and-handover.md), [architecture diagrams](docs/architecture.md), [beginner guides](docs/guides/beginner-guides.md) |
+```mermaid
+flowchart LR
+  Browser["React app (Vite, nginx :5173)"] -->|"/api/v1 + Bearer JWT"| API["Spring Boot API :8080"]
+  API --> PG[("PostgreSQL + pgvector")]
+  API -->|"cache"| Redis[("Redis")]
+  API -->|"OutboxPublisher"| Kafka[["Kafka topic + DLT"]]
+  Kafka -->|"NotificationListener"| API
+  API -. "metrics :9091" .-> Prom["Prometheus"]
+  Prom --> Graf["Grafana"]
+```
 
-Four new numbered commits organize the existing application and preserve its earlier published history. They do not reconstruct separate historical source snapshots. See [current publishing verification](docs/publishing-verification.md); older evidence is archived under [docs/history](docs/history).
+More diagrams (modules, entities, request flow) are in [docs/architecture.md](docs/architecture.md).
 
 ## Run locally
 
-Start Docker Desktop with Linux containers, then run from the repository root:
+Needs Docker with Compose. The app uses ports 8080 and 5173; PostgreSQL 55432, Kafka 9094, Redis 6379.
+
+**Windows (PowerShell)**, from the repository root:
 
 ```powershell
-./scripts/start.ps1
+./scripts/start.ps1                 # creates .env with random secrets if missing, then starts the stack
 ./scripts/smoke-auth-catalog.ps1
 ./scripts/smoke-incidents.ps1
 ```
 
-Open [IncidentOps](http://localhost:5173), [health](http://localhost:8080/actuator/health), or [Swagger](http://localhost:8080/swagger-ui.html). The setup script preserves an existing ignored `.env` and generates random secrets for a new installation. Log in with its bootstrap administrator credentials and keep them private.
+**Linux / macOS**: create `.env` yourself, then start the stack:
 
-The app uses ports 8080 and 5173; PostgreSQL uses 55432, Kafka 9094 and Redis 6379. The existing Compose project name and PostgreSQL volume are preserved so upgrades keep the same data. Flyway adds V5, V6, V9 and V10 without rewriting earlier migrations. Numbering gaps belong to features outside this edition. Existing incidents retain historical SLA snapshots; new incidents use current policies.
-
-`docker compose down` stops the stack and preserves data. After bootstrap, disable `BOOTSTRAP_ADMIN_ENABLED`. Changing `.env` does not rotate an existing user's password.
-
-Optional monitoring:
-
-```powershell
-docker compose --profile observability up -d
+```sh
+cat > .env <<EOF
+DB_PASSWORD=$(openssl rand -hex 16)
+JWT_SECRET_BASE64=$(openssl rand -base64 48 | tr -d '\n')
+BOOTSTRAP_ADMIN_ENABLED=true
+BOOTSTRAP_ADMIN_EMAIL=admin@incidentops.local
+BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 16)
+EOF
+docker compose up -d --build --wait
 ```
 
-Open [Grafana](http://localhost:3000) and [Prometheus](http://localhost:9090). Grafana uses username `admin` and `GRAFANA_ADMIN_PASSWORD`, falling back to the initial bootstrap password. Private management port 9091 is accessible within Compose; `/actuator/prometheus` is denied on the public API port.
+Open [IncidentOps](http://localhost:5173), [health](http://localhost:8080/actuator/health) or [Swagger](http://localhost:8080/swagger-ui.html), and log in with the bootstrap administrator from `.env`. After the first login set `BOOTSTRAP_ADMIN_ENABLED=false`; changing `.env` later does not rotate an existing password. `docker compose down` stops the stack and keeps data.
 
-## Verify
+Optional monitoring: `docker compose --profile observability up -d`, then [Grafana](http://localhost:3000) (user `admin`, password `GRAFANA_ADMIN_PASSWORD` or the bootstrap password) and [Prometheus](http://localhost:9090). `/actuator/prometheus` is denied on the public port.
 
-Set `JAVA_HOME` to JDK 21. From `backend`:
+AI investigation is off by default (`AI_ENABLED=false`). `AI_PROVIDER=fake` gives deterministic output; `AI_PROVIDER=http` with `AI_HTTP_BASE_URL`, `AI_HTTP_API_KEY` and `AI_HTTP_MODEL` calls a real model, a path that has **not been tested live**.
 
-```powershell
-./mvnw.cmd -B package
-./mvnw.cmd -B -Ppostgres-it verify
-```
+## Tests
 
-The second command requires Docker and exercises PostgreSQL, Kafka and Redis. Missing infrastructure fails those checks rather than silently skipping them. Linux/macOS use `sh ./mvnw`.
+CI runs on every push:
 
-From the repository root:
+- **IncidentOps checks**: backend unit, API and real PostgreSQL/Kafka/Redis integration tests (`-Ppostgres-it verify`), frontend tests and build, secret scan, Compose validation, k6 syntax check.
+- **Maven build and Docker stack**: builds all images (including PostgreSQL with pgvector), starts the stack and checks health.
 
-```powershell
-./scripts/verify-reliability.ps1 -Check All
-./scripts/verify-sla.ps1 -Check Clock
-./scripts/verify-sla.ps1 -Check All
-```
+Run them yourself with JDK 21 and Node 22:
 
-From `frontend`, with Node 22:
-
-```powershell
+```sh
+cd backend
+sh ./mvnw -B package                  # unit tests
+sh ./mvnw -B -Ppostgres-it verify     # needs Docker: PostgreSQL, Kafka, Redis
+cd ../frontend
 npm ci --no-audit --no-fund
-npm test          # 7 API-layer tests (node --test) then 15 UI tests (Vitest)
+npm test                              # API-layer tests (node --test) then UI tests (Vitest)
 npm run build
 ```
 
-Host backend startup needs `DB_URL=jdbc:postgresql://localhost:55432/incident_ops`, `KAFKA_BOOTSTRAP_SERVERS=localhost:9094` and secrets from `.env`. Maven does not load Compose's environment file automatically.
+On Windows use `./mvnw.cmd`. To run the backend outside Compose, set `DB_URL=jdbc:postgresql://localhost:55432/incident_ops`, `KAFKA_BOOTSTRAP_SERVERS=localhost:9094` and the secrets from `.env`; Maven does not read `.env`. Extra scripts: `scripts/verify-reliability.ps1`, `scripts/verify-sla.ps1`, `sh scripts/check-compose.sh`, `sh scripts/check-no-secrets.sh`, [loadtest](loadtest/README.md).
 
-## Scope and compatibility
+## Verification status
 
-The security boundary is a team. ADMIN and INCIDENT_MANAGER manage permitted policies and assignments; RESPONDER works assigned incidents; VIEWER reads only. Delivery is at least once with idempotent database effects. Deadlines use elapsed UTC time and survive policy changes, severity edits, reopening and scheduler downtime.
+GitHub Actions passed on `main` for the backend build, unit and integration tests (PostgreSQL with pgvector, Kafka, Redis), frontend tests and build, config checks, and a Docker stack health check. See the [final verification report](docs/final-verification-report.md).
 
-Only local in-app notifications are implemented; no external email or Slack delivery is enabled. Dashboard analytics, WebSockets and production hardening remain outside this edition. AI investigation is optional, read-only and off by default (`AI_ENABLED=false`); the knowledge search needs PostgreSQL with pgvector, which `docker/postgres/Dockerfile` provides. Migrations V11 (portable) and `db/postgres/V12` (pgvector) are new. Existing schema checksums and persistent resource identifiers are preserved, including historical SQL comments in applied migrations.
+**Not tested yet:** a live AI provider, a full browser walkthrough of the running stack, and load tests (the k6 scripts exist but have [no results](docs/performance/results.md)).
 
-## Routes, quality gates and verification
+## Limitations
 
-Routes: `/login`, `/dashboard`, `/incidents`, `/incidents/new`, `/incidents/:id`, `/alerts`, `/alerts/new`, `/services`, `/teams`, `/users` (global ADMIN), `/sla-policies`, `/notifications`, `/audit-logs`, `/knowledge`, `/ai-investigation`, `/unauthorized`. `/knowledge` and `/ai-investigation` call the knowledge and investigation APIs; `/audit-logs` says plainly that only per-incident audit exists.
+- The default embedding is a local hashing function, so "semantic" search is word and stem overlap, not meaning. No learned embedding model is wired in.
+- Only in-app notifications; no email or Slack delivery.
+- Audit history is per incident; there is no team-wide audit list (the `/audit-logs` screen says so).
+- The session lives in memory in the browser, so a reload logs you out (deliberate).
+- UI tests mock the network, so field-name drift between UI and API is caught only by the backend integration tests.
+- No dashboard analytics, no WebSockets, no production hardening (TLS, backups, HA).
 
-Configuration checks that need no Docker daemon or paid service: `sh scripts/check-compose.sh`, `sh scripts/check-no-secrets.sh`. Load scripts: [loadtest](loadtest/README.md). Status of every check, including what could not be run, is in the [final verification report](docs/final-verification-report.md).
+## Project history
+
+The work landed in seven stages, each with its own documentation: security and catalog; incident lifecycle; reliable delivery and caching; SLA and notifications; knowledge and AI; React routes and quality gates; verification and handover ([verification and handover report](docs/reports/verification-and-handover.md), [beginner guides](docs/guides/beginner-guides.md)). Flyway migrations are append-only; numbering gaps (V7, V8) belong to features outside this edition. Older evidence is archived in [docs/history](docs/history).
